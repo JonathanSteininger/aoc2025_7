@@ -19,24 +19,29 @@ impl Beams {
         self.beam_indexes.len()
     }
 
-    fn next_indexed(&mut self, slice: &Vec<usize>) -> usize {
-        for i in 0..self.beam_indexes.len() {
-            self.split_beam(slice[i]);
+    // returns (amount splitted, amount of paths after)
+    fn next_indexed(&mut self, slice: &Vec<usize>) -> (usize, usize) {
+        let mut counter = 0;
+        for i in 0..slice.len() {
+            if self.split_beam(slice[i]) {
+                counter += 1;
+            }
         }
-        self.beam_indexes.len()
+        (counter, self.beam_indexes.len())
     }
 
-    fn split_beam(&mut self, index: usize) {
+    fn split_beam(&mut self, index: usize) -> bool {
         if !self.beam_indexes.contains(&index) {
-            return;
+            return false;
         }
         if index != 0 {
             self.add_beam(index - 1);
         }
         self.add_beam(index + 1);
+        return true;
     }
     fn add_beam(&mut self, index: usize) {
-        if !self.beam_indexes.contains(&index) {
+        if self.beam_indexes.contains(&index) {
             return;
         }
         self.beam_indexes.push(index);
@@ -115,9 +120,14 @@ fn main() {
     for i in file_data.first().unwrap().iter().enumerate() {
         if *i.1 == MapType::Start {
             beams.add_beam(i.0);
+        println!("hit");
         }
+        println!("miss");
     }
-    let splitted = file_data.iter().map(|l| {
+
+    let after = beams.beam_indexes.len();
+    println!(":: {after}");
+    let (splitted, total) = file_data.iter().map(|l| {
         l.iter()
             .enumerate()
             .fold(Vec::<usize>::new(), |mut acc, c| {
@@ -127,6 +137,13 @@ fn main() {
                 };
                 acc
             })
-    }).fold(0usize, |acc , s| acc + beams.next_indexed(&s));
+    }).fold((0usize,0usize), |acc , s| {
+        let temp = beams.next_indexed(&s);
+        (temp.0 + acc.0, temp.1 + acc.1)
+    });
+
+    let after = beams.beam_indexes.len();
+    println!(":: {after}");
     println!("split: {splitted}");
+    println!("total: {total}");
 }
