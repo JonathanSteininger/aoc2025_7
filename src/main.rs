@@ -7,9 +7,50 @@ use std::process;
 struct Beams {
     beam_indexes: Vec<usize>,
 }
+struct Beams2 {
+    beam_indexes: Vec<(usize, usize)>,
+}
+
+static TRASH_NUM:usize = 9999999;
+
+impl Beams2 {
+    fn next_indexed(&mut self, slice: &Vec<usize>) -> (usize, usize) {
+        let mut counter = 0;
+        for i in 0..slice.len() {
+            if self.split_beam(slice[i]) {
+                counter += 1;
+            }
+        }
+        self.beam_indexes = self.beam_indexes.iter().map(|x| *x).filter(|x| x.0 != TRASH_NUM).collect::<Vec<(usize,usize)>>();
+        (counter, self.beam_indexes.len())
+    }
+
+    fn split_beam(&mut self, index: usize) -> bool {
+        if !self.beam_indexes.iter().any(|x| x.0 == index){
+            return false;
+        }
+
+        let beam_index= self.beam_indexes.iter().position(|i| i.0 == index).unwrap();
+        self.beam_indexes[beam_index].0 = TRASH_NUM;
+
+        if index != 0 {
+            self.add_beam(index - 1, self.beam_indexes[beam_index].1);
+        }
+        self.add_beam(index + 1, self.beam_indexes[beam_index].1);
+        return true;
+    }
+    fn add_beam(&mut self, index: usize, amount: usize) {
+        if let Some(inner_index) = self.beam_indexes.iter().position(|x| x.0 == index) {
+            self.beam_indexes[inner_index].1 += amount;
+        } else {
+            self.beam_indexes.push((index, amount));
+        }
+    }
+}
 
 impl Beams {
     /// returns amount of beams after next itteration
+    /*
     fn next(&mut self, slice: &Vec<MapType>) -> usize {
         for i in 0..self.beam_indexes.len() {
             if let MapType::Splitter = slice[self.beam_indexes[i]] {
@@ -18,6 +59,7 @@ impl Beams {
         }
         self.beam_indexes.len()
     }
+    */
 
     // returns (amount splitted, amount of paths after)
     fn next_indexed(&mut self, slice: &Vec<usize>) -> (usize, usize) {
@@ -122,13 +164,10 @@ fn main() {
     for i in file_data.first().unwrap().iter().enumerate() {
         if *i.1 == MapType::Start {
             beams.add_beam(i.0);
-        println!("hit");
         }
-        println!("miss");
     }
 
     let after = beams.beam_indexes.len();
-    println!(":: {after}");
     let (splitted, total) = file_data.iter().map(|l| {
         l.iter()
             .enumerate()
@@ -144,8 +183,32 @@ fn main() {
         (temp.0 + acc.0, temp.1 + acc.1)
     });
 
-    let after = beams.beam_indexes.len();
-    println!(":: {after}");
     println!("split: {splitted}");
     println!("total: {total}");
+
+    let mut beams2: Beams2 = Beams2 {
+        beam_indexes: Vec::new(),
+    };
+    for i in file_data.first().unwrap().iter().enumerate() {
+        if *i.1 == MapType::Start {
+            beams2.add_beam(i.0, 1);
+        }
+    }
+
+    file_data.iter().map(|l| {
+        l.iter()
+            .enumerate()
+            .fold(Vec::<usize>::new(), |mut acc, c| {
+                match *c.1 {
+                    MapType::Splitter => acc.push(c.0),
+                    _ => (),
+                };
+                acc
+            })
+    }).for_each(|s| {
+        _ = beams2.next_indexed(&s);
+    });
+
+    let after = beams2.beam_indexes.iter().fold(0usize, | acc, x | acc + x.1);
+    println!("total: {after}");
 }
