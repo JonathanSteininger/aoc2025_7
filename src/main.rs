@@ -34,6 +34,8 @@ impl Beams {
         if !self.beam_indexes.contains(&index) {
             return false;
         }
+        let beam_index= self.beam_indexes.iter().enumerate().find(|i| *i.1 == index).unwrap().0;
+        self.beam_indexes.remove(beam_index);
         if index != 0 {
             self.add_beam(index - 1);
         }
